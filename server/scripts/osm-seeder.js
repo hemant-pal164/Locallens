@@ -186,8 +186,9 @@ function extractPlaceData(el, categoryDef, cityName, countryName) {
   const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
   const suburb = tags['addr:suburb'] || tags['addr:neighbourhood'] || '';
   const city = tags['addr:city'] || cityName;
-  const state = tags['addr:state'] || tags['addr:province'] || countryName || '';
-  const address = street || suburb || `${name}, ${city}`;
+  const state = tags['addr:state'] || tags['addr:province'] || '';
+  // Never use the listing name as the address — fall back to suburb, city, or empty string
+  const address = street || suburb || '';
 
   const phone = tags.phone || tags['contact:phone'] || null;
   const website = tags.website || tags['contact:website'] || tags.url || null;

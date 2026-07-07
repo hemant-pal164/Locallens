@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FiMapPin, FiPhone, FiGlobe, FiClock, FiHeart, FiShare2, FiChevronLeft, FiStar } from 'react-icons/fi';
+import { FiMapPin, FiPhone, FiGlobe, FiClock, FiHeart, FiShare2, FiChevronLeft, FiStar, FiMaximize2, FiX } from 'react-icons/fi';
 import { listingAPI, reviewAPI, favoriteAPI } from '../services/api';
 import StarRating from '../components/StarRating';
 import ReviewCard from '../components/ReviewCard';
@@ -41,6 +42,7 @@ export default function ListingDetail() {
   const [reviewRating, setReviewRating] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [reviewPage, setReviewPage] = useState(1);
+  const [mapFullscreen, setMapFullscreen] = useState(false);
   const [reviewTotal, setReviewTotal] = useState(0);
 
   useEffect(() => {
@@ -287,10 +289,29 @@ export default function ListingDetail() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                   <FiMapPin size={16} color="var(--color-accent)" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <p style={{ fontSize: 14, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-                    {listing.address}, {listing.city}, {listing.state}
-                  </p>
+                  <div>
+                    {(() => {
+                      // De-duplicate parts and skip address if it's just the listing name
+                      const rawAddress = listing.address === listing.name ? '' : listing.address;
+                      const parts = [rawAddress, listing.city, listing.state, listing.country]
+                        .filter(Boolean)
+                        .map(s => s.trim())
+                        // Remove consecutive duplicates (e.g. "Lucknow, Lucknow")
+                        .filter((val, i, arr) => i === 0 || val.toLowerCase() !== arr[i - 1].toLowerCase());
+                      return (
+                        <p style={{ fontSize: 14, color: 'var(--color-text-muted)', lineHeight: 1.6, margin: 0 }}>
+                          {parts.length > 0 ? parts.join(', ') : 'Address not available'}
+                        </p>
+                      );
+                    })()}
+                    {listing.zipCode && (
+                      <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2, opacity: 0.7 }}>
+                        PIN: {listing.zipCode}
+                      </p>
+                    )}
+                  </div>
                 </div>
+
 
                 {listing.phone && (
                   <a href={`tel:${listing.phone}`} style={{ display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none' }}>
@@ -335,14 +356,70 @@ export default function ListingDetail() {
             </div>
 
             {/* Map */}
-            <div style={{ height: 240 }}>
+            <div style={{ position: 'relative', height: 240, borderRadius: 12, overflow: 'hidden' }}>
               <MapView
                 listings={[listing]}
                 center={{ lat: listing.latitude, lng: listing.longitude }}
                 zoom={15}
                 selectedId={listing.id}
               />
+              {/* Fullscreen expand button */}
+              <button
+                onClick={() => setMapFullscreen(true)}
+                title="View fullscreen map"
+                style={{
+                  position: 'absolute', bottom: 10, right: 10, zIndex: 1000,
+                  width: 34, height: 34, borderRadius: 8,
+                  background: 'rgba(11,17,32,0.85)', backdropFilter: 'blur(8px)',
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  color: '#fff', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  transition: 'background 0.2s',
+                }}
+                onMouseOver={e => e.currentTarget.style.background = 'rgba(249,115,22,0.85)'}
+                onMouseOut={e => e.currentTarget.style.background = 'rgba(11,17,32,0.85)'}
+              >
+                <FiMaximize2 size={15} />
+              </button>
             </div>
+
+            {/* Fullscreen Map Modal — rendered via portal into document.body
+                so it escapes all ancestor stacking contexts (position:sticky, etc.) */}
+            {mapFullscreen && createPortal(
+              <div style={{ position: 'fixed', inset: 0, zIndex: 99999 }}>
+                {/* Map fills full screen */}
+                <div style={{ width: '100%', height: '100%' }}>
+                  <MapView
+                    listings={[listing]}
+                    center={{ lat: listing.latitude, lng: listing.longitude }}
+                    zoom={16}
+                    selectedId={listing.id}
+                  />
+                </div>
+                {/* Close button — sits in portal root, above everything */}
+                <button
+                  onClick={() => setMapFullscreen(false)}
+                  title="Close fullscreen map (Esc)"
+                  style={{
+                    position: 'absolute', top: 16, right: 16,
+                    zIndex: 99999,
+                    width: 44, height: 44, borderRadius: 10,
+                    background: 'rgba(11,17,32,0.92)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    color: '#fff', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    transition: 'background 0.2s',
+                  }}
+                  onMouseOver={e => e.currentTarget.style.background = 'rgba(239,68,68,0.92)'}
+                  onMouseOut={e => e.currentTarget.style.background = 'rgba(11,17,32,0.92)'}
+                >
+                  <FiX size={22} />
+                </button>
+              </div>,
+              document.body
+            )}
+
           </div>
         </div>
       </div>
